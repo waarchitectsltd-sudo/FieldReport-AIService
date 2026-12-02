@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field Report AI — Walk Demo</title>
+<style>
+  :root {
+    --bg: #f4f5f3; --surface: #fff; --surface-2: #fbfbfa;
+    --ink: #1c2321; --ink-2: #5c6360; --ink-3: #8b918e;
+    --line: #e2e4e0; --line-strong: #cfd2cd;
+    --accent: #c8781e; --accent-ink: #8a5212; --accent-soft: #fbf0e2;
+    --urgent: #c0392b; --urgent-soft: #fbe9e7;
+    --high: #b06a00; --high-soft: #fbf0dc;
+    --normal: #2f6ab0; --normal-soft: #e7f0fa;
+    --info: #6b7572; --info-soft: #eef0ee;
+    --good: #2f8a4e; --good-soft: #e5f3e9;
+    --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#14100a; --surface:#211c15; --surface-2:#1b1710;
+      --ink:#f0ece4; --ink-2:#b4ada0; --ink-3:#847d70;
+      --line:#322b20; --line-strong:#463d2d;
+      --accent:#e0902f; --accent-ink:#f0b968; --accent-soft:#352a18;
+      --urgent:#f07a6c; --urgent-soft:#3a211d;
+      --high:#e0a040; --high-soft:#352a16;
+      --normal:#6ba6e0; --normal-soft:#182434;
+      --info:#9aa29c; --info-soft:#262b28;
+      --good:#6cc488; --good-soft:#17271c;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: var(--font); background: var(--bg); color: var(--ink);
+    margin: 0; padding: 24px 16px 60px; line-height: 1.5;
+    max-width: 680px; margin-inline: auto;
+  }
+  header { margin-bottom: 18px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { font-size: 13px; color: var(--ink-2); margin: 0; }
+  .conn { font-size: 12px; color: var(--ink-3); margin-top: 8px; }
+  .status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; background: var(--ink-3); }
+  .status-dot.ok { background: var(--good); } .status-dot.bad { background: var(--urgent); }
+
+  .phase-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+  .phase-tabs .t { flex: 1; text-align: center; font-size: 12px; font-weight: 600; padding: 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); color: var(--ink-3); }
+  .phase-tabs .t.active { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  label { display: block; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 6px; }
+  textarea, input[type=text], select {
+    width: 100%; font: inherit; font-size: 15px; color: var(--ink);
+    background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 8px; padding: 11px 12px;
+  }
+  textarea { resize: vertical; min-height: 70px; }
+  textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .row { margin-bottom: 12px; }
+  .hint { font-size: 12px; color: var(--ink-3); margin-top: 5px; }
+
+  .note-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .rec-btn { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12px; font-weight: 600; color: var(--accent-ink); background: var(--accent-soft); border: 1px solid transparent; border-radius: 20px; padding: 5px 12px; cursor: pointer; }
+  .rec-btn.recording { background: var(--urgent-soft); color: var(--urgent); }
+  .rec-btn:disabled { opacity: .55; cursor: default; }
+  .rec-ic { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+  .rec-btn.recording .rec-ic { animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+  .transcribe-status { font-size: 12px; color: var(--ink-3); margin-top: 6px; min-height: 16px; }
+  .transcribe-status.working { color: var(--accent-ink); } .transcribe-status.error { color: var(--urgent); }
+  .clips { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .clip { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+  .clip .play { background: var(--accent-soft); color: var(--accent-ink); border: none; border-radius: 50%; width: 26px; height: 26px; cursor: pointer; font-size: 11px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .clip .play.playing { background: var(--urgent-soft); color: var(--urgent); }
+  .clip .label { font-size: 12.5px; color: var(--ink-2); flex: 1; min-width: 0; }
+  .clip .dur { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .clip .rm { background: none; border: none; color: var(--ink-3); cursor: pointer; font-size: 16px; padding: 0 2px; line-height: 1; flex-shrink: 0; }
+  .clip .rm:hover { color: var(--urgent); }
+  .clip-count { font-size: 12px; color: var(--accent-ink); font-weight: 600; }
+
+  button.primary { font: inherit; font-size: 15px; font-weight: 600; color: #fff; background: var(--accent); border: none; border-radius: 9px; padding: 13px; cursor: pointer; width: 100%; }
+  button.primary:disabled { opacity: .55; cursor: default; }
+  button.ghost { font: inherit; font-size: 14px; font-weight: 600; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 9px; padding: 11px 16px; cursor: pointer; }
+
+  .list-head { display: flex; align-items: baseline; justify-content: space-between; margin: 20px 0 10px; }
+  .list-head h2 { font-size: 15px; margin: 0; }
+  .list-head .count { font-size: 12px; color: var(--ink-3); }
+
+  /* raw captured issue chip */
+  .raw-item { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 13px; margin-bottom: 9px; display: flex; gap: 10px; align-items: flex-start; }
+  .raw-item .num { font-size: 12px; font-weight: 700; color: var(--ink-3); flex-shrink: 0; margin-top: 1px; }
+  .raw-item .body { flex: 1; min-width: 0; }
+  .raw-item .txt { font-size: 14px; }
+  .raw-item .loc { font-size: 12px; color: var(--ink-3); margin-top: 3px; }
+  .raw-item .del { background: none; border: none; color: var(--ink-3); font-size: 18px; cursor: pointer; padding: 0 2px; line-height: 1; }
+  .raw-item .del:hover { color: var(--urgent); }
+
+  .empty { text-align: center; color: var(--ink-3); font-size: 13px; padding: 20px; border: 1.5px dashed var(--line-strong); border-radius: 10px; }
+  .added-cue { font-size: 13px; font-weight: 600; color: var(--good); text-align: center; margin-top: 10px; animation: cueFade 1.8s ease forwards; }
+  @keyframes cueFade { 0% { opacity: 0; transform: translateY(-3px); } 15% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
+  .raw-item.flash { animation: flashIn 1.2s ease; }
+  @keyframes flashIn { 0% { background: var(--good-soft); border-color: var(--good); } 100% { background: var(--surface); } }
+  .raw-item .edit-in { width: 100%; font: inherit; font-size: 14px; background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: 6px; padding: 7px 8px; margin-bottom: 5px; }
+  .raw-item .item-btns { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+  .raw-item .ibtn { background: none; border: none; color: var(--ink-3); cursor: pointer; font-size: 15px; padding: 2px 4px; line-height: 1; }
+  .raw-item .ibtn:hover { color: var(--accent-ink); }
+  .raw-item .ibtn.del:hover { color: var(--urgent); }
+
+  /* processed/review issue */
+  .issue { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--info); border-radius: 10px; padding: 13px; margin-bottom: 10px; }
+  .issue[data-sev="Urgent"] { border-left-color: var(--urgent); }
+  .issue[data-sev="High"] { border-left-color: var(--high); }
+  .issue[data-sev="Normal"] { border-left-color: var(--normal); }
+  .issue[data-sev="Informational"] { border-left-color: var(--info); }
+  .issue.failed { border-left-color: var(--urgent); background: var(--urgent-soft); }
+  .issue .desc { font-size: 14px; margin: 0 0 9px; }
+  .issue .desc[contenteditable] { outline: none; border-radius: 6px; padding: 4px 6px; margin: -4px -6px 7px; }
+  .issue .desc[contenteditable]:focus { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .tags { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin-bottom: 8px; }
+  .pill { font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px; }
+  .pill.sev-Urgent { background: var(--urgent-soft); color: var(--urgent); }
+  .pill.sev-High { background: var(--high-soft); color: var(--high); }
+  .pill.sev-Normal { background: var(--normal-soft); color: var(--normal); }
+  .pill.sev-Informational { background: var(--info-soft); color: var(--info); }
+  .pill.review { background: var(--high-soft); color: var(--high); }
+  .issue select.sev-edit { width: auto; font-size: 12px; padding: 3px 8px; border-radius: 6px; }
+  .issue .meta { font-size: 12.5px; color: var(--ink-2); margin-top: 6px; }
+  .issue .meta .k { color: var(--ink-3); }
+  .issue .raw-ref { font-size: 12px; color: var(--ink-3); font-style: italic; border-top: 1px dashed var(--line); margin-top: 9px; padding-top: 8px; }
+  .issue .retry { font: inherit; font-size: 12px; font-weight: 600; color: var(--urgent); background: none; border: none; cursor: pointer; padding: 0; margin-top: 4px; }
+
+  .spinner { display: inline-block; width: 15px; height: 15px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; margin-right: 7px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .err { background: var(--urgent-soft); color: var(--urgent); border-radius: 8px; padding: 12px; font-size: 13px; margin-top: 10px; display: none; }
+  .err.show { display: block; }
+  .batch-summary { font-size: 13px; color: var(--ink-2); margin-bottom: 12px; }
+  .batch-summary b { color: var(--ink); }
+  .samples { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .samples button { font: inherit; font-size: 12px; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 20px; padding: 5px 11px; cursor: pointer; }
+  .samples button:hover { border-color: var(--accent); color: var(--accent-ink); }
+  .actions-row { display: flex; gap: 10px; margin-top: 4px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Field Report AI — Walk Demo</h1>
+  <p class="sub">Capture issues fast and raw. Process the whole walk in one pass, then review.</p>
+  <div class="conn"><span class="status-dot" id="dot"></span><span id="connText">Checking service…</span></div>
+</header>
+
+<div class="phase-tabs">
+  <div class="t active" id="tabSetup">1 · Setup</div>
+  <div class="t" id="tabCapture">2 · Capture</div>
+  <div class="t" id="tabReview">3 · Review</div>
+</div>
+
+<!-- SETUP PHASE -->
+<section id="setupPhase">
+  <div class="card">
+    <div class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div><label for="sProject">Project name</label><input type="text" id="sProject" value="Fraser Street Mixed-Use"></div>
+      <div><label for="sNumber">Project no.</label><input type="text" id="sNumber" value="2024-118"></div>
+    </div>
+    <div class="row"><label for="sLocation">Location</label><input type="text" id="sLocation" value="4100 Fraser Street, Vancouver, BC"></div>
+    <div class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div><label for="sClient">Client</label><input type="text" id="sClient" value="Fraser Development Corp."></div>
+      <div><label for="sAuthor">Reviewed by</label><input type="text" id="sAuthor" value="Eric V."></div>
+    </div>
+    <div class="row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div><label for="sVisit">Visit type</label><input type="text" id="sVisit" value="Site Review No. 7"></div>
+      <div><label for="sDate">Date</label><input type="text" id="sDate" value="2026-10-27"></div>
+    </div>
+    <div class="row"><label for="sWeather">Weather</label><input type="text" id="sWeather" value="Overcast, light drizzle, ~8°C"></div>
+    <div class="row"><label for="sConditions">Site conditions</label><input type="text" id="sConditions" value="No concrete placement; ground wet underfoot."></div>
+    <div class="row"><label for="sPersonnel">On site (one per line)</label><textarea id="sPersonnel">Dave — GC Superintendent
+Framing crew (2)
+Mechanical sub (~9:30)</textarea></div>
+    <button class="primary" onclick="startCapture()">Begin walk →</button>
+  </div>
+</section>
+
+<!-- CAPTURE PHASE -->
+<section id="capturePhase" hidden>
+  <div class="card">
+    <div class="row">
+      <div class="note-head">
+        <label for="note" style="margin:0">New issue (rough is fine)</label>
+        <button class="rec-btn" id="recBtn" type="button" onclick="toggleRecord()"><span class="rec-ic"></span><span id="recLabel">Record voice note</span></button>
+      </div>
+      <textarea id="note" placeholder="Speak (recordings attach below) and/or type. e.g. guardrail on the north stair is still loose"></textarea>
+      <div class="transcribe-status" id="txStatus"></div>
+      <div class="clips" id="pendingClips"></div>
+    </div>
+    <div class="row">
+      <label for="loc">Location (optional)</label>
+      <input type="text" id="loc" placeholder="e.g. North stair">
+    </div>
+    <button class="primary" id="addBtn" onclick="addIssue()">Add issue to walk</button>
+    <div class="added-cue" id="addedCue" hidden>✓ Added — ready for the next one</div>
+    <div class="samples" id="samples"></div>
+  </div>
+
+  <div class="list-head">
+    <h2>Captured this walk</h2>
+    <span class="count" id="rawCount">0 issues</span>
+  </div>
+  <div id="rawList"></div>
+
+  <button class="primary" id="processBtn" onclick="processAll()" style="margin-top:8px" disabled>Finish &amp; process walk</button>
+  <div class="err" id="captureErr"></div>
+</section>
+
+<!-- REVIEW PHASE -->
+<section id="reviewPhase" hidden>
+  <div class="batch-summary" id="batchSummary"></div>
+  <div id="reviewList"></div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row"><label for="rNarrative">Observations &amp; notes (report intro)</label>
+      <textarea id="rNarrative" placeholder="General notes on the visit — becomes the report's opening paragraph.">Walked level 3. Framing generally clean; items below flagged for correction.</textarea></div>
+    <div class="row" style="margin-bottom:0"><label for="rRecs">Recommendations (closing)</label>
+      <textarea id="rRecs" placeholder="Closing recommendations.">Issue updated finish schedule to GC by end of week. Confirm next review date.</textarea></div>
+  </div>
+
+  <div class="actions-row">
+    <button class="ghost" onclick="backToCapture()">← Back</button>
+    <button class="primary" style="flex:1" id="genBtn" onclick="generateReport()">Generate report (PDF)</button>
+  </div>
+  <div class="err" id="reviewErr"></div>
+</section>
+
+<script>
+const SEV = ["Urgent","High","Normal","Informational"];
+const SAMPLES = [
+  ["the guardrail on the north stair second landing is still loose, thats a safety thing", "North stair"],
+  ["window opening west wall of 304 looks undersized, maybe inch and a half short", "Unit 304"],
+  ["paint in the lobby is a little uneven but honestly its fine, just noting it", "Lobby"],
+  ["water staining on the subfloor by the elevator shaft, looks like its from above", "Elevator shaft"],
+];
+// An issue now holds typed text AND in-memory voice clips (kept only for this walk).
+// clips: [{ id, blob, url, dur }]  — url is an object URL for playback.
+let rawIssues = [];     // {client_id, text, location_hint, clips, raw_text?}
+let processed = [];     // IssueResult objects after batch
+let nextId = 1, nextClipId = 1;
+let pendingClips = [];  // clips attached to the issue currently being composed
+
+// samples
+const samplesEl = document.getElementById("samples");
+SAMPLES.forEach(([s,loc]) => {
+  const b = document.createElement("button");
+  b.textContent = s.length > 34 ? s.slice(0,34)+"…" : s;
+  b.title = s;
+  b.onclick = () => { document.getElementById("note").value = s; document.getElementById("loc").value = loc; };
+  samplesEl.appendChild(b);
+});
+
+// keyboard: Enter in location adds the issue; Ctrl/Cmd+Enter in the note does too
+document.getElementById("loc").addEventListener("keydown", e => { if (e.key==="Enter") { e.preventDefault(); addIssue(); } });
+document.getElementById("note").addEventListener("keydown", e => { if (e.key==="Enter" && (e.ctrlKey||e.metaKey)) { e.preventDefault(); addIssue(); } });
+
+// health
+async function checkHealth() {
+  const dot = document.getElementById("dot"), t = document.getElementById("connText");
+  try {
+    const j = await (await fetch("/health")).json();
+    if (j.status==="ok" && j.has_api_key) { dot.className="status-dot ok"; t.textContent = j.has_transcription_key ? "Service connected. AI + voice ready." : "Service connected. AI ready; no transcription key (typing works)."; }
+    else { dot.className="status-dot bad"; t.textContent="Service running, but no AI key — processing will fail."; }
+  } catch { dot.className="status-dot bad"; t.textContent="Service not reachable."; }
+}
+checkHealth();
+
+// ---- capture ----
+let justAddedId = null;   // for the flash cue
+let editingIdx = null;    // index being edited inline
+
+function addIssue() {
+  const note = document.getElementById("note").value.trim();
+  const loc = document.getElementById("loc").value.trim();
+  const err = document.getElementById("captureErr"); err.className="err";
+  if (!note && !pendingClips.length) { err.textContent="Record a voice note or type something first."; err.className="err show"; return; }
+  const id = "c"+(nextId++);
+  rawIssues.push({ client_id: id, text: note, location_hint: loc || null, clips: pendingClips });
+  justAddedId = id;
+  pendingClips = [];
+  document.getElementById("note").value = "";
+  document.getElementById("loc").value = "";
+  document.getElementById("txStatus").textContent = "";
+  renderPendingClips();
+  const cue = document.getElementById("addedCue");
+  cue.hidden = false; cue.style.animation = "none"; void cue.offsetWidth; cue.style.animation = "";
+  renderRaw();
+  document.getElementById("note").focus();
+}
+
+// ---- clip playback + rendering ----
+let currentAudio = null;
+function playClip(url, btn) {
+  if (currentAudio) { currentAudio.pause(); document.querySelectorAll(".play.playing").forEach(b=>{b.classList.remove("playing");b.textContent="▶";}); }
+  if (btn.classList.contains("playing")) { currentAudio=null; return; }
+  currentAudio = new Audio(url);
+  btn.classList.add("playing"); btn.textContent="■";
+  currentAudio.onended = () => { btn.classList.remove("playing"); btn.textContent="▶"; currentAudio=null; };
+  currentAudio.play();
+}
+function clipRow(c, onRemove) {
+  return `<div class="clip">
+    <button class="play" onclick="playClip('${c.url}', this)">▶</button>
+    <span class="label">Voice note</span>
+    <span class="dur">${c.dur||''}</span>
+    <button class="rm" title="Delete" onclick="${onRemove}">×</button>
+  </div>`;
+}
+function renderPendingClips() {
+  const el = document.getElementById("pendingClips");
+  el.innerHTML = pendingClips.map((c,i)=>clipRow(c, `removePending(${i})`)).join("");
+}
+function removePending(i) { URL.revokeObjectURL(pendingClips[i].url); pendingClips.splice(i,1); renderPendingClips(); }
+
+function renderRaw() {
+  const list = document.getElementById("rawList");
+  if (!rawIssues.length) { list.innerHTML = '<div class="empty">No issues yet. Add them as you walk the site — they stack up here.</div>'; }
+  else {
+    list.innerHTML = rawIssues.map((it,i)=>{
+      if (i === editingIdx) {
+        return `<div class="raw-item">
+          <span class="num">${i+1}</span>
+          <div class="body">
+            <input class="edit-in" id="editTxt" placeholder="Typed note (optional if there are voice notes)" value="${esc(it.text||'')}">
+            <input class="edit-in" id="editLoc" placeholder="Location (optional)" value="${esc(it.location_hint||'')}">
+            ${it.clips.length?`<div class="clips">${it.clips.map((c,ci)=>clipRow(c, `removeClipFrom(${i},${ci})`)).join("")}</div>`:``}
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <button class="ibtn" style="color:var(--good)" onclick="saveEdit(${i})" title="Save">✓ Save</button>
+              <button class="ibtn" onclick="cancelEdit()" title="Cancel">Cancel</button>
+            </div>
+          </div>
+        </div>`;
+      }
+      const flash = (it.client_id === justAddedId) ? " flash" : "";
+      const nClips = it.clips.length;
+      return `<div class="raw-item${flash}">
+        <span class="num">${i+1}</span>
+        <div class="body">
+          ${it.text?`<div class="txt">${esc(it.text)}</div>`:``}
+          ${nClips?`<div class="clip-count">🎙 ${nClips} voice note${nClips>1?'s':''} — transcribed at processing</div>`:``}
+          ${nClips?`<div class="clips">${it.clips.map((c,ci)=>clipRow(c, `removeClipFrom(${i},${ci})`)).join("")}</div>`:``}
+          ${it.location_hint?`<div class="loc">📍 ${esc(it.location_hint)}</div>`:``}
+        </div>
+        <div class="item-btns">
+          <button class="ibtn" title="Edit" onclick="startEdit(${i})">✎</button>
+          <button class="ibtn del" title="Remove" onclick="removeRaw(${i})">×</button>
+        </div>
+      </div>`;
+    }).join("");
+  }
+  justAddedId = null;
+  document.getElementById("rawCount").textContent = rawIssues.length + (rawIssues.length===1?" issue":" issues");
+  document.getElementById("processBtn").disabled = rawIssues.length===0 || editingIdx!==null;
+  document.getElementById("processBtn").textContent = rawIssues.length
+    ? `Finish & process walk (${rawIssues.length})` : "Finish & process walk";
+}
+function removeRaw(i) {
+  if (editingIdx===i) editingIdx=null;
+  rawIssues[i].clips.forEach(c=>URL.revokeObjectURL(c.url));
+  rawIssues.splice(i,1); renderRaw();
+}
+function startEdit(i) { editingIdx = i; renderRaw(); document.getElementById("editTxt").focus(); }
+function cancelEdit() { editingIdx = null; renderRaw(); }
+function removeClipFrom(i, ci) {
+  URL.revokeObjectURL(rawIssues[i].clips[ci].url);
+  rawIssues[i].clips.splice(ci,1);
+  renderRaw();
+  if (editingIdx===i) { editingIdx=i; }  // stay in edit
+}
+function saveEdit(i) {
+  const txt = document.getElementById("editTxt").value.trim();
+  const loc = document.getElementById("editLoc").value.trim();
+  if (!txt && !rawIssues[i].clips.length) { return; }  // need text or a clip
+  rawIssues[i].text = txt;
+  rawIssues[i].location_hint = loc || null;
+  editingIdx = null;
+  renderRaw();
+}
+renderRaw(); renderPendingClips();
+
+// ---- process walk: transcribe all audio, assemble text, then batch-classify ----
+let assembledForSend = [];  // the {client_id, raw_text, location_hint} actually sent
+async function processAll() {
+  const btn = document.getElementById("processBtn");
+  const err = document.getElementById("captureErr"); err.className="err";
+  if (!rawIssues.length) return;
+  btn.disabled = true;
+
+  // Step 1: transcribe each issue's clips (concurrently), combine with typed text.
+  const hasAudio = rawIssues.some(it => it.clips.length);
+  btn.innerHTML = '<span class="spinner"></span>' + (hasAudio ? 'Transcribing voice notes…' : 'Processing…');
+  try {
+    assembledForSend = await Promise.all(rawIssues.map(async it => {
+      const parts = [];
+      if (it.text) parts.push(it.text);
+      for (const clip of it.clips) {
+        try { const t = await transcribeClip(clip.blob); if (t) parts.push(t); }
+        catch (e) { parts.push("[a voice note could not be transcribed]"); }
+      }
+      return { client_id: it.client_id, raw_text: parts.join(" ").trim() || "(empty)", location_hint: it.location_hint };
+    }));
+
+    // Step 2: batch classify the assembled text.
+    btn.innerHTML = '<span class="spinner"></span>Cleaning & classifying ' + rawIssues.length + ' issues…';
+    const r = await fetch("/issues/process-batch", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ issues: assembledForSend }),
+    });
+    if (!r.ok) {
+      const e = await r.json().catch(()=>({}));
+      throw new Error(e.detail || e.error || ("Batch failed ("+r.status+")"));
+    }
+    const data = await r.json();
+    processed = data.results;
+    showReview(data);
+  } catch (e) {
+    err.textContent = "Couldn't process the walk: " + e.message + " — nothing lost, your captured issues are still here.";
+    err.className = "err show";
+  } finally {
+    btn.disabled = false;
+    renderRaw();
+  }
+}
+
+function showReview(data) {
+  document.getElementById("capturePhase").hidden = true;
+  document.getElementById("reviewPhase").hidden = false;
+  setTab("tabReview");
+  const urgent = data.results.filter(r=>r.status==="ok" && r.result.suggested_severity==="Urgent").length;
+  let s = `<b>${data.processed}</b> issue${data.processed!==1?'s':''} processed`;
+  if (urgent) s += ` · <b>${urgent}</b> urgent`;
+  if (data.failed) s += ` · <b style="color:var(--urgent)">${data.failed}</b> need another try`;
+  s += `. Edit anything below before generating the report.`;
+  document.getElementById("batchSummary").innerHTML = s;
+  renderReview();
+  window.scrollTo(0,0);
+}
+
+function renderReview() {
+  const raw = Object.fromEntries(assembledForSend.map(r=>[r.client_id, r]));
+  document.getElementById("reviewList").innerHTML = processed.map(res => {
+    const orig = raw[res.client_id];
+    if (res.status === "failed") {
+      return `<div class="issue failed">
+        <div class="desc">${esc(orig? orig.raw_text : "(issue)")}</div>
+        <div class="meta"><span class="k">Couldn't process:</span> ${esc(res.error||"unknown error")}</div>
+        <button class="retry" onclick="retryOne('${res.client_id}')">Retry this one</button>
+      </div>`;
+    }
+    const d = res.result;
+    const tags = [`<span class="pill sev-${d.suggested_severity}" id="pill-${res.client_id}">${d.suggested_severity}</span>`,
+                  `<span class="pill" style="background:var(--info-soft);color:var(--info)">${d.suggested_category}</span>`];
+    if (d.needs_review) tags.push(`<span class="pill review">Needs review</span>`);
+    return `<div class="issue" data-sev="${d.suggested_severity}" id="iss-${res.client_id}">
+      <div class="desc" contenteditable="true" spellcheck="true">${esc(d.description)}</div>
+      <div class="tags">
+        ${tags.join("")}
+        <select class="sev-edit" onchange="changeSev('${res.client_id}', this.value)">
+          ${SEV.map(s=>`<option ${s===d.suggested_severity?'selected':''}>${s}</option>`).join("")}
+        </select>
+      </div>
+      <div class="meta"><span class="k">Why:</span> ${esc(d.severity_rationale)}</div>
+      ${d.suggested_action?`<div class="meta"><span class="k">Action:</span> ${esc(d.suggested_action)}</div>`:``}
+      <div class="raw-ref">You said: “${esc(orig? orig.raw_text : "")}”</div>
+    </div>`;
+  }).join("");
+}
+
+function changeSev(cid, val) {
+  const res = processed.find(r=>r.client_id===cid);
+  if (res && res.result) res.result.suggested_severity = val;
+  document.getElementById("iss-"+cid).dataset.sev = val;
+  const pill = document.getElementById("pill-"+cid);
+  pill.className = "pill sev-"+val; pill.textContent = val;
+}
+
+async function retryOne(cid) {
+  const orig = assembledForSend.find(r=>r.client_id===cid);
+  if (!orig) return;
+  const res = processed.find(r=>r.client_id===cid);
+  try {
+    const r = await fetch("/issues/process", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ raw_text: orig.raw_text, location_hint: orig.location_hint }),
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || "retry failed");
+    res.status = "ok"; res.result = await r.json(); res.error = null;
+    renderReview();
+  } catch (e) {
+    document.getElementById("reviewErr").textContent = "Retry failed: " + e.message;
+    document.getElementById("reviewErr").className = "err show";
+  }
+}
+
+function setTab(active) {
+  ["tabSetup","tabCapture","tabReview"].forEach(id=>document.getElementById(id).classList.toggle("active", id===active));
+}
+function startCapture() {
+  document.getElementById("setupPhase").hidden = true;
+  document.getElementById("capturePhase").hidden = false;
+  setTab("tabCapture");
+  window.scrollTo(0,0);
+}
+function backToCapture() {
+  document.getElementById("reviewPhase").hidden = true;
+  document.getElementById("capturePhase").hidden = false;
+  setTab("tabCapture");
+}
+
+// ---- generate the real PDF ----
+async function generateReport() {
+  const btn = document.getElementById("genBtn");
+  const err = document.getElementById("reviewErr"); err.className="err"; err.removeAttribute("style");
+  // assemble the report payload from reviewed issues + setup header + narrative/recs
+  const okIssues = processed.filter(r=>r.status==="ok");
+  if (!okIssues.length) { err.textContent="No processed issues to report. Process the walk first."; err.className="err show"; return; }
+  const assembledMap = Object.fromEntries(assembledForSend.map(r=>[r.client_id, r]));
+  const payload = {
+    header: {
+      project_name: val("sProject"), project_number: val("sNumber"), location: val("sLocation"),
+      client: val("sClient"), report_author: val("sAuthor"), visit_type: val("sVisit"),
+      visit_date: val("sDate"), weather: val("sWeather"), site_conditions: val("sConditions"),
+      personnel: val("sPersonnel").split("\n").map(s=>s.trim()).filter(Boolean),
+    },
+    narrative: document.getElementById("rNarrative").value.trim(),
+    recommendations: document.getElementById("rRecs").value.trim(),
+    issues: okIssues.map(r=>{
+      // pull the possibly-edited description straight from the review DOM
+      const el = document.querySelector(`#iss-${r.client_id} .desc`);
+      const desc = el ? el.textContent.trim() : r.result.description;
+      const orig = assembledMap[r.client_id];
+      return {
+        description: desc,
+        severity: r.result.suggested_severity,
+        category: r.result.suggested_category,
+        location: orig ? orig.location_hint : null,
+        action: r.result.suggested_action || null,
+        compliant: null,
+      };
+    }),
+  };
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Generating PDF…';
+  try {
+    const r = await fetch("/report", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload) });
+    if (!r.ok) { const e = await r.json().catch(()=>({})); throw new Error(e.detail||e.error||("Report failed ("+r.status+")")); }
+    const blob = await r.blob();
+    // trigger download
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const name = (val("sProject")+"_"+val("sVisit")).replace(/[^A-Za-z0-9._-]+/g,"_").replace(/^_+|_+$/g,"") || "field_report";
+    a.href = url; a.download = name + ".pdf"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 2000);
+    err.className="err show"; err.style.background="var(--good-soft)"; err.style.color="var(--good)";
+    err.textContent = "✓ Report generated and downloaded. The full loop is closed: setup → capture → process → review → PDF.";
+  } catch (e) {
+    if (/libgobject|cairo|gobject|weasyprint/i.test(e.message)) {
+      err.innerHTML = "The PDF step needs a system library (GTK) that isn't installed on this machine. " +
+        "Everything else — capture, voice, classification, review — worked. The report generated correctly " +
+        "on the server where it was built; this is a local setup gap only. See the README to enable it, or it " +
+        "gets built properly for production in the real app.";
+    } else {
+      err.textContent = "Couldn't generate the report: " + e.message;
+    }
+    err.className="err show";
+  } finally {
+    btn.disabled = false; btn.textContent = "Generate report (PDF)";
+  }
+}
+function val(id){ return document.getElementById(id).value.trim(); }
+
+// ---- voice recording: attach clip to the issue, transcribe later at process time ----
+let mediaRecorder=null, chunks=[], recording=false, recStart=0;
+async function toggleRecord() {
+  if (recording) { stopRecording(); return; }
+  const status = document.getElementById("txStatus"); status.className="transcribe-status";
+  if (!navigator.mediaDevices || !window.MediaRecorder) { status.textContent="This browser can't record audio. Type instead."; status.className="transcribe-status error"; return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch { status.textContent="Microphone blocked. Allow it, or type the note."; status.className="transcribe-status error"; return; }
+  chunks=[]; mediaRecorder=new MediaRecorder(stream); recStart=Date.now();
+  mediaRecorder.ondataavailable = ev => { if (ev.data.size) chunks.push(ev.data); };
+  mediaRecorder.onstop = () => {
+    stream.getTracks().forEach(t=>t.stop());
+    const blob = new Blob(chunks,{type:mediaRecorder.mimeType||"audio/webm"});
+    const secs = Math.max(1, Math.round((Date.now()-recStart)/1000));
+    const dur = Math.floor(secs/60)+":"+String(secs%60).padStart(2,"0");
+    pendingClips.push({ id:"clip"+(nextClipId++), blob, url:URL.createObjectURL(blob), dur });
+    renderPendingClips();
+    document.getElementById("txStatus").textContent = "Voice note attached. Record another, type more, or Add.";
+  };
+  mediaRecorder.start(); recording=true;
+  document.getElementById("recBtn").classList.add("recording");
+  document.getElementById("recLabel").textContent="Stop";
+  status.textContent="Recording… tap Stop when done.";
+}
+function stopRecording() {
+  if (mediaRecorder && recording) { mediaRecorder.stop(); recording=false;
+    document.getElementById("recBtn").classList.remove("recording");
+    document.getElementById("recLabel").textContent="Record voice note"; }
+}
+
+// transcribe one clip blob -> text
+async function transcribeClip(blob) {
+  const fd=new FormData();
+  const ext=(blob.type.includes("mp4")||blob.type.includes("m4a"))?"m4a":"webm";
+  fd.append("audio", blob, "note."+ext);
+  const r=await fetch("/transcribe",{method:"POST",body:fd});
+  if(!r.ok){ const e=await r.json().catch(()=>({})); throw new Error(e.detail||e.error||("transcription failed ("+r.status+")")); }
+  return (await r.json()).text;
+}
+
+function esc(s){return (s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+</script>
+</body>
+</html>

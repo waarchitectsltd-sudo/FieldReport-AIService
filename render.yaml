@@ -1,0 +1,20 @@
+# Render deployment config for the Field Report backend.
+# When you connect this repo on Render, it reads this file and sets everything up.
+services:
+  - type: web
+    name: fieldreport-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      # You set the actual key VALUES in the Render dashboard (Environment tab),
+      # never in this file. These lines just declare that the service expects them.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false   # set this to your Netlify URL once the web app is deployed
+      - key: PYTHON_VERSION
+        value: "3.12"
